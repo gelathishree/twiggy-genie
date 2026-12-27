@@ -73,7 +73,7 @@ npx @modelcontextprotocol/inspector
       "args": [
         "-y",
         "mcp-remote",
-        "https://your-app.onrender.com/mcp",
+        "https://twiggy-genie-90w7.onrender.com/mcp",
         "--header",
         "Authorization: Bearer <YOUR_TOKEN>"
       ]
@@ -100,6 +100,26 @@ python evals/run_evals.py --base-url http://127.0.0.1:8000 --limit 40
 > - **Symptom:** Live `POST /api/chat/stream` on Render returned `Genie hit a temporary error: unhandled errors in a TaskGroup (1 sub-exception)`.
 > - **Cause:** `anyio` inside `streamable_http_client()` wrapped inner LLM/MCP exceptions inside a `BaseExceptionGroup`, hiding the real error message and bypassing `except RateLimitError`. Also `_call_llm_with_retry()` retried non-transient `401`/`404`/`400` LLM errors.
 > - **Fix:** Added `_unwrap_exception()` in [app/agent.py](app/agent.py) to extract the root error out of `BaseExceptionGroup` and stopped retrying non-transient auth/status errors (`AuthenticationError` and non-`429`/`5xx` `APIStatusError`).
+
+## Feature Status
+- [x] Auth (bcrypt passwords, SHA-256 hashed random bearer tokens, `POST /api/eval/token`)
+- [x] Profile & city-centre defaults (6 cities: Bengaluru, Mumbai, Delhi, Hyderabad, Chennai, Pune)
+- [x] Search filters (text/dish, cuisine, veg, max price, min rating, max spice, max ETA via haversine 25 km/h)
+- [x] IST open-hours enforcement (including overnight `18:00-02:00`, `ENFORCE_HOURS=true`)
+- [x] Single-restaurant, same-city, user-isolated cart + `update_cart_item` (0 removes)
+- [x] Official MCP SDK v2 server at `/mcp` (`stateless_http=True`, no 307 redirect, 9 Pydantic tools)
+- [x] Code-enforced guardrails (allergens, diets, tightening-only chat constraints, hard budget cap, `R023`/`R041` injection stripping)
+- [x] Atomic single-use 5-min confirmation ID + ₹2000 second confirmation (`confirmed_total`)
+- [x] Elapsed-time order tracking (`SIM_STEP_SECONDS=30`) & cancel in `PLACED`/`ACCEPTED`
+- [x] Genie agent over `/mcp` (`place_order` hidden from LLM, max 8 steps, SSE streaming, retry/backoff)
+- [x] Plain HTML/CSS/JS UI (auth, profile, SSE chat, tool trace, cart, Yes/No bar, order stepper, 4 chips)
+- [x] Docker + Render + Neon Postgres deployment live at `https://twiggy-genie-90w7.onrender.com`
+- [x] Pytest unit suite (9/9 passing) & live REST/MCP smoke test passing
+- [ ] Full 40-intent `evals/run_evals.py` table pasted into README (ready to run against live URL)
+
+## AI Usage Log
+- Built with Antigravity AI coding assistant for scaffolding, debugging (`mcp` v2 `MCPServer` + 2-tuple client, `pywin32` Linux marker, `TaskGroup` exception unwrapping, deprecated Groq model update to `openai/gpt-oss-120b`), and documentation drafting.
+- All business rules, tests, and live Render/Neon/Groq verification were reviewed and tested end-to-end.
 
 ## Limitations
 - Simulated dataset (120 restaurants, 3000 dishes, 40 intents) generated in `data/` if official hackathon JSON files are not replaced.

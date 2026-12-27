@@ -17,6 +17,19 @@ flowchart LR
     Auth --> DB
 ```
 
+## Data Model (`app/models.py`)
+
+| Table | Key Columns | Purpose |
+|---|---|---|
+| `users` | `id` (PK), `email` (unique), `name`, `password_hash` (bcrypt), `address_text`, `lat`, `lng`, `city`, `diet`, `allergens` (JSON), `default_budget` | User accounts, delivery coords, diet/allergen profile |
+| `auth_tokens` | `id` (PK), `token_hash` (SHA-256, unique), `user_id` (FK → `users`) | Hashed random bearer tokens for REST & `/mcp` |
+| `restaurants` | `id` (`R001`..`R120`, PK), `name`, `city`, `cuisine`, `description` (never exposed), `lat`, `lng`, `rating`, `open_hours`, `is_open`, `price_band` | Seeded restaurant catalogue across 6 cities |
+| `dishes` | `id` (`D0001`..`D3000`, PK), `restaurant_id` (FK → `restaurants`), `name`, `veg_type`, `jain_friendly`, `spice_level`, `allergens` (JSON), `price`, `prep_minutes`, `rating` | Seeded menu items with safety metadata |
+| `cart_items` | `id` (PK), `user_id` (FK), `dish_id` (FK), `quantity` (`UNIQUE(user_id, dish_id)`) | Per-user single-restaurant cart |
+| `confirmations` | `id` (`cfm_...`, PK), `user_id` (FK), `cart_hash` (SHA-256), `total`, `requires_extra_confirmation`, `expires_at`, `used` | Single-use 5-min order preview tokens |
+| `orders` | `id` (`ORD-...`, PK), `user_id` (FK), `restaurant_id`, `restaurant_name`, `items` (JSON snapshot), `total`, `placed_at`, `cancelled`, `cancelled_at` | Placed orders; live status derived from `placed_at` |
+| `chat_states` | `user_id` (PK, FK), `history` (JSON), `session_diet`, `session_allergens` (JSON), `session_budget`, `pending_confirmation_id`, `pending_total`, `pending_requires_extra`, `pending_extra_asked` | Per-user Genie memory, tightening-only rules & pending preview |
+
 ## Key Design Decisions
 
 ### 1. Why the confirmation ID lives in code (not in the prompt)
