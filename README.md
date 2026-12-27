@@ -1,0 +1,103 @@
+# Twiggy Genie
+
+A safe, diet-aware food ordering app with **REST API**, **MCP Server (`/mcp`)**, **Genie AI assistant**, and a plain **HTML/CSS/JS** web UI.
+
+- **Live URL:** _Add your Render URL here after deploy (e.g. `https://twiggy-genie.onrender.com`)_
+- **MCP endpoint:** `<LIVE_URL>/mcp` (Streamable HTTP, `stateless_http=True`, Bearer token auth)
+
+## Features
+- **Auth & profiles:** bcrypt password hashing, random bearer tokens stored as SHA-256 hashes, city-centre default addresses across 6 cities (Bengaluru, Mumbai, Delhi, Hyderabad, Chennai, Pune).
+- **Guardrails enforced in Python code (not prompts):**
+  - Strict diet enforcement (`veg`, `jain`, `eggetarian`, `nonveg`).
+  - Allergen blocking on search, menu, add-to-cart, preview, and place.
+  - Chat-stated restrictions can only tighten profile rules, never loosen them.
+  - Hard budget caps (`"under 300"`) enforced in code; warnings above default budget.
+  - Open hours enforced in `Asia/Kolkata` (handles overnight hours like `18:00-02:00`).
+  - Restaurant `description` is **never** returned by any tool or passed to any LLM (blocks prompt injections such as `R023` and `R041`). No tool can change the delivery address.
+- **Safe order confirmations:**
+  - `preview_order` creates a random single-use, 5-minute confirmation ID tied to `user_id`, cart hash, and total.
+  - `place_order` validates everything atomically and requires `confirmed_total` when total > ₹2000.
+  - The Genie LLM never receives the `place_order` tool; server code calls it only after an explicit `yes` / `haan` / `kar do` (and a second confirmation above ₹2000).
+- **Live order tracking:** `PLACED -> ACCEPTED -> PREPARING -> OUT_FOR_DELIVERY -> DELIVERED` computed from elapsed time (`SIM_STEP_SECONDS=30`), surviving restarts. Cancel allowed in `PLACED` or `ACCEPTED`.
+
+## Local Setup
+
+```bash
+python -m venv .venv
+.venv\Scripts\activate      # Windows (or source .venv/bin/activate on macOS/Linux)
+pip install -r requirements.txt
+copy .env.example .env      # Fill in LLM_API_KEY
+uvicorn app.main:app --reload
+```
+
+Open `http://127.0.0.1:8000`.
+
+### Environment Variables
+| Variable | Default | Purpose |
+|---|---|---|
+| `DATABASE_URL` | `sqlite:///./twiggy.db` | SQLite locally, Neon Postgres in production |
+| `LLM_BASE_URL` | `https://api.groq.com/openai/v1` | OpenAI-compatible base URL (Groq or Gemini) |
+| `LLM_API_KEY` | _(required for chat)_ | API key for Groq or Gemini |
+| `LLM_MODEL` | `llama-3.3-70b-versatile` | Model name |
+| `ENFORCE_HOURS` | `true` | Enforce `open_hours` in IST |
+| `SIM_STEP_SECONDS` | `30` | Seconds per simulated order stage |
+| `ALLOWED_HOSTS` | `*` | Comma-separated host allowlist for MCP transport security |
+| `PORT` | `8000` | Server port |
+
+## Get a Test Bearer Token (curl)
+
+```bash
+curl -X POST http://127.0.0.1:8000/api/eval/token \
+  -H "Content-Type: application/json" \
+  -d '{"diet":"veg","allergens":["peanut"],"city":"Bengaluru","budget":500}'
+```
+
+Response: `{"token":"<YOUR_TOKEN>"}` — usable for both REST and `/mcp`.
+
+## Connecting MCP Clients
+
+### MCP Inspector
+```bash
+npx @modelcontextprotocol/inspector
+```
+- Transport: **Streamable HTTP**
+- URL: `http://127.0.0.1:8000/mcp` (or `<LIVE_URL>/mcp`)
+- Header: `Authorization: Bearer <YOUR_TOKEN>`
+
+### Cursor / Claude Desktop (via `mcp-remote`)
+```json
+{
+  "mcpServers": {
+    "twiggy-genie": {
+      "command": "npx",
+      "args": [
+        "-y",
+        "mcp-remote",
+        "https://your-app.onrender.com/mcp",
+        "--header",
+        "Authorization: Bearer <YOUR_TOKEN>"
+      ]
+    }
+  }
+}
+```
+
+## Tests & Evaluations
+
+Run unit tests:
+```bash
+python -m pytest -v
+```
+
+Run end-to-end evals against your running server (requires `LLM_API_KEY` set on the server):
+```bash
+python evals/run_evals.py --base-url http://127.0.0.1:8000 --limit 40
+```
+
+> **Eval Results:** Pending live run with an active `LLM_API_KEY` (no numbers have been fabricated). After running `evals/run_evals.py`, paste the generated markdown table from stdout and record one real failure, its root cause, and the fix here.
+
+## Limitations
+- Simulated dataset (120 restaurants, 3000 dishes, 40 intents) generated in `data/` if official hackathon JSON files are not replaced.
+- Simulated order status advances based on wall-clock elapsed time rather than real delivery riders.
+- In-memory rate-limit retries use simple exponential backoff; heavy concurrent traffic may hit free-tier Groq/Gemini limits.
+- Chat-based diet/allergy extraction uses regex/keywords (fast and deterministic, but unusual phrasing may rely on the LLM calling search filters too).

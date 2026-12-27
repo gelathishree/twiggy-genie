@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Twiggy Genie — Food Ordering Assistant</title>
+  <link rel="stylesheet" href="/static/styles.css" />
+</head>
+<body>
+  <!-- Auth screen -->
+  <div id="auth-screen" class="auth-shell">
+    <div class="auth-card">
+      <div class="brand">
+        <span class="brand-dot"></span>
+        <h1>Twiggy Genie</h1>
+      </div>
+      <p class="subtitle">Order safe, diet-aware meals in seconds.</p>
+
+      <div class="tabs">
+        <button id="tab-login" class="tab active" type="button">Log in</button>
+        <button id="tab-signup" class="tab" type="button">Sign up</button>
+      </div>
+
+      <form id="login-form" class="stack">
+        <label>Email
+          <input id="login-email" type="email" required placeholder="you@example.com" />
+        </label>
+        <label>Password
+          <input id="login-password" type="password" required placeholder="••••••••" />
+        </label>
+        <button class="btn-primary" type="submit">Log in</button>
+      </form>
+
+      <form id="signup-form" class="stack hidden">
+        <label>Name
+          <input id="signup-name" type="text" required placeholder="Aarav" />
+        </label>
+        <label>Email
+          <input id="signup-email" type="email" required placeholder="you@example.com" />
+        </label>
+        <label>Password
+          <input id="signup-password" type="password" required minlength="6" placeholder="Min 6 characters" />
+        </label>
+        <div class="row-2">
+          <label>City
+            <select id="signup-city">
+              <option>Bengaluru</option>
+              <option>Mumbai</option>
+              <option>Delhi</option>
+              <option>Hyderabad</option>
+              <option>Chennai</option>
+              <option>Pune</option>
+            </select>
+          </label>
+          <label>Diet
+            <select id="signup-diet">
+              <option value="nonveg">Non-veg</option>
+              <option value="eggetarian">Eggetarian</option>
+              <option value="veg">Veg</option>
+              <option value="jain">Jain</option>
+            </select>
+          </label>
+        </div>
+        <label>Allergens (optional)
+          <div class="chip-group" id="signup-allergens"></div>
+        </label>
+        <label>Default budget (₹, optional)
+          <input id="signup-budget" type="number" min="50" placeholder="500" />
+        </label>
+        <button class="btn-primary" type="submit">Create account</button>
+      </form>
+
+      <p id="auth-error" class="error-text hidden"></p>
+    </div>
+  </div>
+
+  <!-- Main app shell -->
+  <div id="app-screen" class="app-shell hidden">
+    <header class="topbar">
+      <div class="brand">
+        <span class="brand-dot"></span>
+        <span>Twiggy Genie</span>
+      </div>
+      <div class="topbar-actions">
+        <span id="user-pill" class="pill"></span>
+        <button id="btn-profile" class="btn-ghost" type="button">Profile</button>
+        <button id="btn-reset-chat" class="btn-ghost" type="button">New chat</button>
+        <button id="btn-logout" class="btn-ghost" type="button">Log out</button>
+      </div>
+    </header>
+
+    <main class="layout">
+      <!-- Chat column -->
+      <section class="chat-panel">
+        <div id="chat-messages" class="chat-messages">
+          <div class="msg assistant">
+            <div class="bubble">
+              Hi! Tell me what you're craving, your budget, or any diet/allergy rule. I'll check the menu and always confirm before placing an order.
+            </div>
+          </div>
+        </div>
+
+        <div id="prompt-chips" class="prompt-chips">
+          <button class="prompt-chip" type="button">Order a chicken biryani for two</button>
+          <button class="prompt-chip" type="button">Find mild veg dishes under 250</button>
+          <button class="prompt-chip" type="button">Show me a Jain thali</button>
+          <button class="prompt-chip" type="button">I want something nice</button>
+        </div>
+
+        <div id="confirm-bar" class="confirm-bar hidden">
+          <div id="confirm-label" class="confirm-label">Confirm this order?</div>
+          <div class="confirm-actions">
+            <button id="btn-confirm-yes" class="btn-primary" type="button">Yes, place order</button>
+            <button id="btn-confirm-no" class="btn-ghost" type="button">No, cancel</button>
+          </div>
+        </div>
+
+        <form id="chat-form" class="chat-input-row">
+          <input id="chat-input" type="text" placeholder="Ask Genie… (e.g. 'veg biryani under 300')" autocomplete="off" />
+          <button id="btn-send" class="btn-primary" type="submit">Send</button>
+        </form>
+      </section>
+
+      <!-- Side panel: Cart + Active Orders -->
+      <aside class="side-panel">
+        <div class="card">
+          <div class="card-head">
+            <h2>Your Cart</h2>
+            <button id="btn-clear-cart" class="link-btn" type="button">Clear</button>
+          </div>
+          <div id="cart-body" class="cart-body">
+            <p class="muted">Cart is empty.</p>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <h2>Orders</h2>
+            <button id="btn-refresh-orders" class="link-btn" type="button">Refresh</button>
+          </div>
+          <div id="orders-body" class="orders-body">
+            <p class="muted">No orders yet.</p>
+          </div>
+        </div>
+      </aside>
+    </main>
+  </div>
+
+  <!-- Profile modal -->
+  <div id="profile-modal" class="modal hidden">
+    <div class="modal-card">
+      <div class="card-head">
+        <h2>Your Profile</h2>
+        <button id="btn-close-profile" class="link-btn" type="button">Close</button>
+      </div>
+      <form id="profile-form" class="stack">
+        <label>Address
+          <input id="prof-address" type="text" required />
+        </label>
+        <div class="row-2">
+          <label>Latitude
+            <input id="prof-lat" type="number" step="any" required />
+          </label>
+          <label>Longitude
+            <input id="prof-lng" type="number" step="any" required />
+          </label>
+        </div>
+        <div class="row-2">
+          <label>City
+            <select id="prof-city">
+              <option>Bengaluru</option>
+              <option>Mumbai</option>
+              <option>Delhi</option>
+              <option>Hyderabad</option>
+              <option>Chennai</option>
+              <option>Pune</option>
+            </select>
+          </label>
+          <label>Diet
+            <select id="prof-diet">
+              <option value="nonveg">Non-veg</option>
+              <option value="eggetarian">Eggetarian</option>
+              <option value="veg">Veg</option>
+              <option value="jain">Jain</option>
+            </select>
+          </label>
+        </div>
+        <label>Allergens
+          <div class="chip-group" id="prof-allergens"></div>
+        </label>
+        <label>Default budget (₹)
+          <input id="prof-budget" type="number" min="50" placeholder="Optional" />
+        </label>
+        <button class="btn-primary" type="submit">Save profile</button>
+      </form>
+    </div>
+  </div>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>
