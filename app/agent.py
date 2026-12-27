@@ -9,7 +9,7 @@ from typing import Any, AsyncIterator, Optional
 import httpx2
 from mcp import ClientSession
 from mcp.client.streamable_http import streamable_http_client
-from openai import APIError, AsyncOpenAI, RateLimitError
+from openai import APIError, APIStatusError, AsyncOpenAI, AuthenticationError, RateLimitError
 from sqlalchemy.orm import Session
 
 from app.guardrails import (
@@ -148,11 +148,28 @@ async def _call_llm_with_retry(client: AsyncOpenAI, model: str, messages: list[d
                 temperature=0.2,
                 timeout=45.0,
             )
+        except AuthenticationError:
+            # Don't waste retries on a bad key or wrong base URL.
+            raise
+        except APIStatusError as err:
+            if err.status_code not in (429, 500, 502, 503, 504):
+                raise
+            last_err = err
+            if attempt < 2:
+                await asyncio.sleep(1.5 * (2 ** attempt))
         except (RateLimitError, APIError) as err:
             last_err = err
             if attempt < 2:
                 await asyncio.sleep(1.5 * (2 ** attempt))
     raise last_err
+
+
+def _unwrap_exception(exc: BaseException) -> BaseException:
+    """Pull the real root error out of anyio/TaskGroup ExceptionGroups."""
+    cur = exc
+    while isinstance(cur, BaseExceptionGroup) and cur.exceptions:
+        cur = cur.exceptions[0]
+    return cur
 
 
 def _append_history(state: ChatState, new_entries: list[dict]) -> None:
@@ -386,11 +403,14 @@ async def stream_genie_turn(
                     else:
                         final_reply = "I reached the step limit trying to finish that. Could you rephrase your request?"
 
-    except RateLimitError:
-        yield _sse({"type": "error", "message": "The AI model is rate-limited right now. Please wait a few seconds and try again."})
-        return
-    except Exception as exc:
-        yield _sse({"type": "error", "message": f"Genie hit a temporary error: {exc}"})
+    except BaseException as exc:
+        root = _unwrap_exception(exc)
+        if isinstance(root, RateLimitError):
+            yield _sse({"type": "error", "message": "The AI model is rate-limited right now. Please wait a few seconds and try again."})
+        elif isinstance(root, AuthenticationError):
+            yield _sse({"type": "error", "message": "LLM authentication failed. Check that LLM_API_KEY matches LLM_BASE_URL (Groq vs Gemini)."})
+        else:
+            yield _sse({"type": "error", "message": f"Genie hit a temporary error: {type(root).__name__}: {root}"})
         return
 
     _append_history(state, [{"role": "user", "content": text}, {"role": "assistant", "content": final_reply}])

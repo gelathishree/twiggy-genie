@@ -2,8 +2,8 @@
 
 A safe, diet-aware food ordering app with **REST API**, **MCP Server (`/mcp`)**, **Genie AI assistant**, and a plain **HTML/CSS/JS** web UI.
 
-- **Live URL:** _Add your Render URL here after deploy (e.g. `https://twiggy-genie.onrender.com`)_
-- **MCP endpoint:** `<LIVE_URL>/mcp` (Streamable HTTP, `stateless_http=True`, Bearer token auth)
+- **Live URL:** https://twiggy-genie-90w7.onrender.com
+- **MCP endpoint:** https://twiggy-genie-90w7.onrender.com/mcp (Streamable HTTP, `stateless_http=True`, Bearer token auth)
 
 ## Features
 - **Auth & profiles:** bcrypt password hashing, random bearer tokens stored as SHA-256 hashes, city-centre default addresses across 6 cities (Bengaluru, Mumbai, Delhi, Hyderabad, Chennai, Pune).
@@ -94,7 +94,12 @@ Run end-to-end evals against your running server (requires `LLM_API_KEY` set on 
 python evals/run_evals.py --base-url http://127.0.0.1:8000 --limit 40
 ```
 
-> **Eval Results:** Pending live run with an active `LLM_API_KEY` (no numbers have been fabricated). After running `evals/run_evals.py`, paste the generated markdown table from stdout and record one real failure, its root cause, and the fix here.
+> **Eval Results:** Pending live run with a working `LLM_API_KEY` matching `LLM_BASE_URL` / `LLM_MODEL` (no numbers have been fabricated). After confirming Genie chat responds cleanly, run `evals/run_evals.py` and paste the printed markdown table here.
+>
+> **Real Failure Found & Fixed:**
+> - **Symptom:** Live `POST /api/chat/stream` on Render returned `Genie hit a temporary error: unhandled errors in a TaskGroup (1 sub-exception)`.
+> - **Cause:** `anyio` inside `streamable_http_client()` wrapped inner LLM/MCP exceptions inside a `BaseExceptionGroup`, hiding the real error message and bypassing `except RateLimitError`. Also `_call_llm_with_retry()` retried non-transient `401`/`404`/`400` LLM errors.
+> - **Fix:** Added `_unwrap_exception()` in [app/agent.py](app/agent.py) to extract the root error out of `BaseExceptionGroup` and stopped retrying non-transient auth/status errors (`AuthenticationError` and non-`429`/`5xx` `APIStatusError`).
 
 ## Limitations
 - Simulated dataset (120 restaurants, 3000 dishes, 40 intents) generated in `data/` if official hackathon JSON files are not replaced.
