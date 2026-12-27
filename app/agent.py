@@ -305,7 +305,7 @@ async def stream_genie_turn(
         return
 
     base_url = os.getenv("LLM_BASE_URL", "https://api.groq.com/openai/v1")
-    model = os.getenv("LLM_MODEL", "llama-3.3-70b-versatile")
+    model = os.getenv("LLM_MODEL", "openai/gpt-oss-120b")
     llm = AsyncOpenAI(api_key=api_key, base_url=base_url)
 
     messages: list[dict] = [{"role": "system", "content": _build_system_prompt(user, state)}]

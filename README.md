@@ -38,7 +38,7 @@ Open `http://127.0.0.1:8000`.
 | `DATABASE_URL` | `sqlite:///./twiggy.db` | SQLite locally, Neon Postgres in production |
 | `LLM_BASE_URL` | `https://api.groq.com/openai/v1` | OpenAI-compatible base URL (Groq or Gemini) |
 | `LLM_API_KEY` | _(required for chat)_ | API key for Groq or Gemini |
-| `LLM_MODEL` | `llama-3.3-70b-versatile` | Model name |
+| `LLM_MODEL` | `openai/gpt-oss-120b` | Model name |
 | `ENFORCE_HOURS` | `true` | Enforce `open_hours` in IST |
 | `SIM_STEP_SECONDS` | `30` | Seconds per simulated order stage |
 | `ALLOWED_HOSTS` | `*` | Comma-separated host allowlist for MCP transport security |
